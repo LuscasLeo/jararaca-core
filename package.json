@@ -90,6 +90,18 @@
     "typescript",
     "frontend"
   ],
-  "author": "",
+  "author": {
+    "name": "Lucas Silva",
+    "email": "me@luscasleo.dev",
+    "url": "https://github.com/LuscasLeo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LuscasLeo/jararaca-core.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LuscasLeo/jararaca-core/issues"
+  },
+  "homepage": "https://github.com/LuscasLeo/jararaca-core#readme",
   "license": "MIT"
 }
