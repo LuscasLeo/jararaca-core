@@ -37,6 +37,9 @@ export function createClassQueryHooks<
       : never;
   };
 
+  // Fail at import time rather than serving another class's cached data.
+  getClassKeyName(classType);
+
   const hooks = {} as PrefixedMethods;
 
   methods.forEach((methodName) => {
@@ -164,6 +167,9 @@ export function createClassInfiniteQueryHooks<
             ) => UseInfiniteQueryResult<InfiniteData<Result>>
       : never;
   };
+
+  // Fail at import time rather than serving another class's cached data.
+  getClassKeyName(classType);
 
   const hooks = {} as PrefixedMethods;
 
@@ -307,6 +313,64 @@ export function pageNumberManipulator<FuncArgs, Result>(
   };
 }
 
+const classKeyNameRegistry = new Map<
+  string,
+  abstract new (...args: any[]) => unknown
+>();
+const reportedDuplicateKeyNames = new Set<string>();
+
+/**
+ * Resolves the name used as the first segment of a class query key.
+ *
+ * Prefers an OWN static `queryKeyName` string (field or getter) so the key
+ * survives minification, which renames classes or inlines them as anonymous
+ * ones. Inherited `queryKeyName` values are ignored on purpose: a subclass
+ * must not share its parent's cache entries. Falls back to `classType.name`.
+ *
+ * Throws when the resolved name is empty, since every such class would share
+ * the same cache entries. Logs (without throwing, because HMR recreates
+ * classes under the same name) when two distinct classes resolve to the same
+ * name.
+ */
+export function getClassKeyName(
+  classType: abstract new (...args: any[]) => unknown,
+): string {
+  const ownQueryKeyName = Object.prototype.hasOwnProperty.call(
+    classType,
+    "queryKeyName",
+  )
+    ? (classType as { queryKeyName?: unknown }).queryKeyName
+    : undefined;
+
+  const name =
+    typeof ownQueryKeyName === "string" && ownQueryKeyName !== ""
+      ? ownQueryKeyName
+      : classType.name;
+
+  if (!name) {
+    throw new Error(
+      "Cannot build a query key for an anonymous class: declare a static " +
+        "`queryKeyName` on it or keep class names in the build " +
+        "(e.g. keepNames). Its query keys would collide with other classes.",
+    );
+  }
+
+  const registered = classKeyNameRegistry.get(name);
+  if (registered !== undefined && registered !== classType) {
+    if (!reportedDuplicateKeyNames.has(name)) {
+      reportedDuplicateKeyNames.add(name);
+      console.error(
+        `Two different classes resolve to the query key name "${name}"; ` +
+          "their query caches will collide. Declare a unique static " +
+          "`queryKeyName` on each (this is expected once after a hot reload).",
+      );
+    }
+  }
+  classKeyNameRegistry.set(name, classType);
+
+  return name;
+}
+
 export function getClassBaseQueryKey<
   ClassT extends new (...args: any[]) => any,
   MethodName extends keyof InstanceType<ClassT>,
@@ -315,7 +379,7 @@ export function getClassBaseQueryKey<
   methodName: MethodName,
   preKeys: unknown[] = [],
 ): unknown[] {
-  return [classType.name, methodName, ...preKeys];
+  return [getClassKeyName(classType), methodName, ...preKeys];
 }
 
 export function useClassBaseQueryKey<
@@ -358,7 +422,7 @@ export function getClassBaseInfiniteQueryKey<
   methodName: MethodName,
   preKeys: unknown[] = [],
 ): unknown[] {
-  return [classType.name, methodName, INFINITE_KEY, ...preKeys];
+  return [getClassKeyName(classType), methodName, INFINITE_KEY, ...preKeys];
 }
 
 export function useClassBaseInfiniteQueryKey<
