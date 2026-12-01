@@ -210,6 +210,17 @@ function useRefreshUsers() {
 
 Non-hook versions (`getClassQueryKey`, `getClassBaseQueryKey`, `getClassInfiniteQueryKey`, `getClassBaseInfiniteQueryKey`) are available for use outside components.
 
+The first segment of every key is the class's own static `queryKeyName` (a field or a getter), falling back to `Class.name`. Minifiers rename classes or inline them as anonymous ones, so declare `queryKeyName` on every service used in production builds. A `queryKeyName` inherited from a parent class is ignored. An empty name throws when the hooks are created, and two different classes that resolve to the same name are reported with `console.error`.
+
+```ts
+class UsersService extends HttpService {
+  static get queryKeyName() {
+    return "UsersService";
+  }
+  // ...
+}
+```
+
 `QueryKeysProvider` adds scope keys to every query below it — useful to isolate caches per tenant or workspace:
 
 ```tsx
